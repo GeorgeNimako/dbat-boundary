@@ -1,0 +1,164 @@
+# ============================================================
+# Thesis Config: Transformer-Based Edge Detection in MRI
+# ============================================================
+# All hyperparameters live here. Never hardcode in scripts.
+
+project:
+  name: "mri-edge-detection-thesis"
+  seed: 42
+  device: "cuda"  # cuda | cpu
+
+# -----------------------------------------------------------
+# Paths
+# -----------------------------------------------------------
+paths:
+  raw_data:       "data/raw/kaggle_3m"
+  processed_data: "data/processed"
+  edge_maps:      "data/edge_maps"
+  checkpoints:    "checkpoints"
+  logs:           "logs"
+  results:        "results"
+
+# -----------------------------------------------------------
+# Dataset
+# -----------------------------------------------------------
+dataset:
+  image_size: 224          # ViT / Swin input requirement
+  train_split: 0.70
+  val_split:   0.15
+  test_split:  0.15
+  num_workers: 4
+  pin_memory:  true
+
+# -----------------------------------------------------------
+# Preprocessing
+# -----------------------------------------------------------
+preprocessing:
+  # Gaussian blur before Canny (sigma controls smoothing)
+  gaussian_sigma: 1.0
+  gaussian_kernel: 5
+
+  # Canny thresholds — tune after visual inspection
+  canny_low:  30
+  canny_high: 100
+
+  # Normalization
+  norm_mean: [0.485]       # grayscale; replicated to 3ch for pretrained models
+  norm_std:  [0.229]
+
+# -----------------------------------------------------------
+# Augmentation
+# -----------------------------------------------------------
+augmentation:
+  train:
+    horizontal_flip:  true
+    vertical_flip:    true
+    rotation_limit:   15       # degrees
+    brightness_limit: 0.2
+    contrast_limit:   0.2
+    noise_prob:       0.3      # probability of adding Gaussian noise
+    elastic_prob:     0.2      # elastic deformation (good for medical images)
+  val:
+    # No augmentation on val/test — only resize + normalize
+    horizontal_flip: false
+
+# -----------------------------------------------------------
+# Models
+# -----------------------------------------------------------
+models:
+  unet:
+    encoder: "resnet50"
+    encoder_weights: "imagenet"
+    in_channels: 1
+    classes: 1
+    activation: null           # sigmoid applied in loss
+
+  swin:
+    backbone: "swin_tiny_patch4_window7_224"
+    pretrained: true
+    in_channels: 3             # replicate grayscale → 3ch for pretrained weights
+    num_classes: 1
+    img_size: 224
+    drop_rate: 0.1
+    drop_path_rate: 0.1
+
+  hybrid:
+    encoder: "resnet50"
+    encoder_weights: "imagenet"
+    transformer_dim: 256
+    transformer_heads: 8
+    transformer_layers: 4
+    num_classes: 1
+
+# -----------------------------------------------------------
+# Training
+# -----------------------------------------------------------
+training:
+  epochs: 100
+  batch_size: 8              # safe for 24GB VRAM across all models
+  optimizer: "adam"
+  learning_rate: 1.0e-4
+  weight_decay: 1.0e-5
+
+  scheduler:
+    type: "cosine"           # cosine annealing
+    T_max: 100
+    eta_min: 1.0e-6
+
+  # loss:
+  #   bce_weight: 0.5          # weighted combination
+  #   dice_weight: 0.5
+  #   # If edge/non-edge imbalance > 1:10, increase bce_pos_weight
+  #   bce_pos_weight: 1.0      # tune after EDA
+
+  loss:
+    type: bwfd
+    focal_gamma: 2.0
+    focal_alpha: 0.25
+    dice_weight: 0.5
+    boundary_weight: 0.1
+    dilation_kernel: 3
+
+  early_stopping:
+    patience: 15             # epochs without val IoU improvement
+    min_delta: 1.0e-4
+    monitor: "val_iou"
+
+  grad_clip: 1.0             # gradient clipping max norm
+
+
+# Evaluation
+# -----------------------------------------------------------
+evaluation:
+  metrics:
+    - precision
+    - recall
+    - f1
+    - iou
+    - dice
+  threshold: 0.5             # sigmoid threshold for binary prediction
+  save_predictions: true     # save overlay images to results/
+
+
+# Experiment Tracking (Weights & Biases)
+wandb:
+  enabled: true
+  project: "mri-edge-detection"
+  entity: ""                 
+
+# Ablation Study Matrix
+ablation:
+  run_classical:  true       # Canny, Sobel, Laplacian
+  run_unet:       true
+  run_swin:       true
+  run_hybrid:     true
+  run_vit:        false      # enable if VRAM allows
+
+  # Preprocessing ablation
+  compare_no_gaussian:  true
+  compare_canny_params: true
+
+  # Loss ablation
+  compare_bce_only:     true
+  compare_dice_only:    true
+  compare_combined:     true

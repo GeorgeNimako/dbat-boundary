@@ -1,0 +1,34 @@
+# ============================================================
+# requirements.txt
+# MRI Edge Detection Thesis
+# Python 3.10+ | CUDA 11.8+
+# ============================================================
+
+# Core deep learning
+torch>=2.1.0
+torchvision>=0.16.0
+
+# Pretrained models (Swin, ViT, ResNet-50)
+timm>=0.9.12
+
+# Medical imaging / U-Net
+segmentation-models-pytorch>=0.3.3
+monai>=1.3.0
+
+# Augmentation
+albumentations>=1.3.1
+
+# Data & utilities
+numpy>=1.24.0
+opencv-python>=4.8.0
+scikit-learn>=1.3.0
+pyyaml>=6.0
+tqdm>=4.66.0
+matplotlib>=3.8.0
+
+# Experiment tracking
+wandb>=0.16.0
+
+# Jupyter (for EDA notebooks)
+jupyterlab>=4.0.0
+ipywidgets>=8.0.0

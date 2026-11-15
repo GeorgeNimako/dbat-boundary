@@ -1,0 +1,104 @@
+project:
+  name: mri-edge-detection-thesis
+  seed: 42
+  device: cuda
+paths:
+  raw_data: data/raw/kaggle_3m
+  processed_data: data/external_flair/processed
+  edge_maps: data/external_flair/edge_maps
+  checkpoints: checkpoints
+  logs: logs
+  results: results
+dataset:
+  image_size: 224
+  train_split: 0.7
+  val_split: 0.15
+  test_split: 0.15
+  num_workers: 4
+  pin_memory: true
+preprocessing:
+  gaussian_sigma: 1.0
+  gaussian_kernel: 5
+  canny_low: 30
+  canny_high: 100
+  norm_mean:
+  - 0.485
+  norm_std:
+  - 0.229
+augmentation:
+  train:
+    horizontal_flip: true
+    vertical_flip: true
+    rotation_limit: 15
+    brightness_limit: 0.2
+    contrast_limit: 0.2
+    noise_prob: 0.3
+    elastic_prob: 0.2
+  val:
+    horizontal_flip: false
+models:
+  unet:
+    encoder: resnet50
+    encoder_weights: imagenet
+    in_channels: 1
+    classes: 1
+    activation: null
+  swin:
+    backbone: swin_tiny_patch4_window7_224
+    pretrained: true
+    in_channels: 3
+    num_classes: 1
+    img_size: 224
+    drop_rate: 0.1
+    drop_path_rate: 0.1
+  hybrid:
+    encoder: resnet50
+    encoder_weights: imagenet
+    transformer_dim: 256
+    transformer_heads: 8
+    transformer_layers: 4
+    num_classes: 1
+training:
+  epochs: 100
+  batch_size: 8
+  optimizer: adam
+  learning_rate: 0.0001
+  weight_decay: 1.0e-05
+  scheduler:
+    type: cosine
+    T_max: 100
+    eta_min: 1.0e-06
+  loss:
+    bce_weight: 0.5
+    dice_weight: 0.5
+    bce_pos_weight: 1.0
+    boundary_weight: 0.3
+  early_stopping:
+    patience: 15
+    min_delta: 0.0001
+    monitor: val_iou
+  grad_clip: 1.0
+evaluation:
+  metrics:
+  - precision
+  - recall
+  - f1
+  - iou
+  - dice
+  threshold: 0.5
+  save_predictions: true
+wandb:
+  enabled: true
+  project: mri-edge-detection
+  entity: ''
+ablation:
+  run_classical: true
+  run_unet: true
+  run_swin: true
+  run_hybrid: true
+  run_vit: false
+  compare_no_gaussian: true
+  compare_canny_params: true
+  compare_bce_only: true
+  compare_dice_only: true
+  compare_combined: true
